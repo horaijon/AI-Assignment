@@ -10,17 +10,15 @@ import mock_adapter
 
 MODELS = {
     "clean": "Clean-trained CNN",
-    "fgsm": "FGSM-trained CNN",
     "pgd10": "PGD-10-trained CNN",
-    "pgd15": "PGD-15-trained CNN",
 }
 BENCHMARKS = pd.DataFrame(
     [
-        ("Clean data", "91.89%", "82.92%", "81.85%", "80.81%"),
-        ("FGSM attack", "8.39%", "46.11%", "46.48%", "46.14%"),
-        ("PGD-10 attack", "0.00%", "20.69%", "40.63%", "40.74%"),
+        ("Clean data", "91.89%", "81.85%"),
+        ("FGSM attack", "8.39%", "46.48%"),
+        ("PGD-10 attack", "0.00%", "40.63%"),
     ],
-    columns=["Evaluation", "Clean model", "FGSM model", "PGD-10 model", "PGD-15 model"],
+    columns=["Evaluation", "Clean model", "PGD-10 model"],
 )
 
 
@@ -31,18 +29,19 @@ def read_upload(upload):
         return ImageOps.exif_transpose(source).convert("RGB")
 
 
-def show_preview(image, label):
+def show_preview(image, label, *, width=224):
     if image.width <= 64 and image.height <= 64:
         image = image.resize((image.width * 7, image.height * 7), Image.Resampling.NEAREST)
     else:
         image = image.copy()
         image.thumbnail((448, 448))
-    st.image(image, width=224, caption=label, alt=label, output_format="PNG")
+    st.image(image, width=width, caption=label, alt=label, output_format="PNG")
 
 
 def show_results(result, settings, source_name, true_label, demo):
     model_id, attack, epsilon, alpha, iterations = settings
     st.header("Experiment results")
+    st.caption("Last completed experiment — run again after changing settings.")
     summary = f"{source_name} · {MODELS[model_id]} · {attack} · Epsilon {epsilon}/255"
     if attack == "PGD":
         summary += f" · Alpha {alpha}/255 · {iterations} iterations"
@@ -58,15 +57,22 @@ def show_results(result, settings, source_name, true_label, demo):
         ("Perturbation", "Placeholder" if demo else "Perturbation (visibility enhanced)",
          "perturbation_image"),
     )
-    for column, (title, caption, key) in zip(st.columns(3), images):
-        with column:
-            st.subheader(title)
-            show_preview(result[key], caption)
+    for column, (title, caption, key) in zip(st.columns(3, gap="medium"), images):
+        with column, st.container(horizontal_alignment="center"):
+            # Cap each panel at 260 px, but let it shrink with its column.
+            with st.container(width=260):
+                st.markdown(f"**{title}**")
+                show_preview(result[key], caption, width="stretch")
 
     if true_label is not None:
         st.write(f"**Ground-truth class** · {true_label}")
     else:
         st.write("**Ground-truth class** · Unknown")
+
+    if not demo and "attack_label" in result:
+        basis = "ground truth" if true_label is not None else "original prediction (unlabeled upload)"
+        st.caption(f"Attack reference label: {result['attack_label']} ({basis})")
+        st.caption(f"Measured maximum pixel change: {result['linf'] * 255:.3f}/255. Perturbation preview: gray = zero change.")
 
     original = result["original_label"]
     adversarial = result["adversarial_label"]
@@ -120,6 +126,14 @@ else:
         st.stop()
     st.badge("Live model", color="blue")
 
+# Show only the clean and PGD-10 models, and only enable live inference
+# for checkpoints that actually exist.
+live_models = MODELS.copy()
+if backend_name == "backend.experiment":
+    from backend.service import available_models
+    checkpoints = available_models()
+    live_models = {key: label for key, label in MODELS.items() if checkpoints.get(key) is not None}
+
 requested = st.session_state.pop("run_requested", False)
 image = true_label = source_name = None
 with st.sidebar:
@@ -158,8 +172,13 @@ with st.sidebar:
     st.caption("The models classify images into the ten CIFAR-10 categories.")
 
     st.subheader("Select trained model")
-    model_id = st.selectbox("Trained model", MODELS, format_func=MODELS.__getitem__,
-                          label_visibility="collapsed")
+    model_id = st.selectbox("Trained model", list(live_models), format_func=MODELS.__getitem__,
+                          label_visibility="collapsed", disabled=not live_models)
+    missing_models = [label for key, label in MODELS.items() if key not in live_models]
+    if missing_models:
+        st.caption("Checkpoints unavailable: " + ", ".join(missing_models))
+    if not live_models:
+        st.warning("Add a trained checkpoint to models/ to enable live experiments.")
 
     st.subheader("Configure adversarial attack")
     attack = st.selectbox("Attack", ["FGSM", "PGD"])
@@ -168,17 +187,20 @@ with st.sidebar:
     if attack == "PGD":
         alpha = st.slider("Alpha (× 1/255)", 1, 16, 2)
         iterations = st.number_input("Iterations", 1, 100, 10)
-    st.button("Run experiment", type="primary", width="stretch", disabled=requested,
+    st.button("Run experiment", type="primary", width="stretch", disabled=requested or not live_models,
               on_click=request_run)
 
 if requested:
-    if image is None:
+    st.session_state.pop("displayed", None)
+    if model_id is None:
+        st.session_state.run_notice = ("warning", "Add an available model checkpoint first.")
+    elif image is None:
         st.session_state.run_notice = ("warning", "Choose an image before running the experiment.")
     else:
         settings = (model_id, attack, epsilon, alpha, iterations)
         try:
             with st.spinner("Running experiment…"):
-                result = adapter.run_experiment(backend, image.copy(), *settings)
+                result = adapter.run_experiment(backend, image.copy(), *settings, true_label=true_label)
                 if true_label is not None and result["true_label"] not in (None, true_label):
                     raise ValueError("The returned true label differs from the sample label.")
             st.session_state.displayed = (result, settings, source_name, true_label, demo)
@@ -195,6 +217,9 @@ if notice is not None:
         st.error("The experiment could not run. Check the selected settings and backend.")
         st.text(message)
 
+if "displayed" in st.session_state and st.session_state.displayed[1][0] not in live_models:
+    st.session_state.pop("displayed", None)
+
 if "displayed" in st.session_state:
     show_results(*st.session_state.displayed)
 else:
@@ -210,4 +235,4 @@ st.header("Existing model comparison")
 st.caption("Historical notebook results — epsilon = 8/255 for attack evaluations")
 st.table(BENCHMARKS, hide_index=True)
 st.write("Adversarial training improved robustness in these experiments, with a trade-off in clean accuracy.")
-st.caption("Values supplied in the assignment discussion. Notebook verification is pending.")
+st.caption("Verified against saved notebook outputs (cell indices 182 and 187, zero-based). PGD-10 uses 10 steps, alpha = 2/255, with random initialization. The PGD-10 model value 40.63% is from the later comparison; the earlier run reported 40.58%. These are historical, not live measurements.")

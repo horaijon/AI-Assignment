@@ -1,0 +1,4 @@
+# Install alongside frontend/requirements.txt in a Python 3.11 or 3.12 environment.
+torch>=2.6,<3
+torchvision>=0.21,<1
+numpy>=1.26,<3
