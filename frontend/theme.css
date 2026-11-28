@@ -1,0 +1,18 @@
+button[data-testid="stBaseButton-primary"] {
+    color: #000;
+    border: 1px solid currentColor;
+    box-shadow: 4px 4px 0 var(--st-text-color, #000);
+}
+
+button[data-testid="stBaseButton-primary"]:focus-visible {
+    outline: 2px solid var(--st-text-color, #000);
+    outline-offset: 4px;
+}
+
+.stMainBlockContainer {
+    max-width: 78rem;
+}
+
+.stMain [data-testid="stImage"] img {
+    border: 1px solid currentColor;
+}

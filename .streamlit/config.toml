@@ -1,0 +1,43 @@
+[theme]
+font = "DM Sans:https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap, sans-serif"
+codeFont = "Space Mono:https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap, monospace"
+baseRadius = "none"
+buttonRadius = "none"
+headingFontSizes = ["2.75rem", "1.75rem", "1.125rem"]
+headingFontWeights = [700, 700, 700]
+showWidgetBorder = true
+showSidebarBorder = true
+paddingTop = "1rem"
+
+[theme.light]
+primaryColor = "#ff3333"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f0f0f0"
+textColor = "#000000"
+borderColor = "#000000"
+dataframeBorderColor = "#000000"
+dataframeHeaderBackgroundColor = "#ffff00"
+dataframeHeaderTextColor = "#000000"
+linkColor = "#0066ff"
+chartCategoricalColors = ["#ff3333", "#ffff00", "#0066ff", "#00cc00", "#cc00cc"]
+
+[theme.dark]
+primaryColor = "#ff6666"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#1a1a1a"
+textColor = "#ffffff"
+borderColor = "#ffffff"
+dataframeBorderColor = "#ffffff"
+dataframeHeaderBackgroundColor = "#333333"
+dataframeHeaderTextColor = "#ffffff"
+linkColor = "#3399ff"
+chartCategoricalColors = ["#ff6666", "#ffff33", "#3399ff", "#33cc33", "#cc33cc"]
+
+[theme.sidebar]
+backgroundColor = "#f0f0f0"
+secondaryBackgroundColor = "#ffffff"
+headingFontSizes = ["1.5rem", "1.25rem", "1.0625rem"]
+
+[theme.dark.sidebar]
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#333333"
