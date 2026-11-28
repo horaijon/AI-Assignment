@@ -29,3 +29,18 @@ def list_samples():
         {"id": "demo-airplane", "preview": airplane, "true_label": "airplane"},
         {"id": "demo-truck", "preview": truck, "true_label": "truck"},
     ]
+
+
+def run_experiment(image, model_id, attack, epsilon, alpha, iterations):
+    # The two blank panels reserve space for live outputs.
+    placeholder = Image.new("RGB", (32, 32), "#d9d9d9")
+    return {
+        "original_image": image.resize((32, 32)),
+        "adversarial_image": placeholder,
+        "perturbation_image": placeholder.copy(),
+        "original_label": "airplane",
+        "original_confidence": 0.84,
+        "adversarial_label": "bird",
+        "adversarial_confidence": 0.61,
+        "true_label": None,
+    }
