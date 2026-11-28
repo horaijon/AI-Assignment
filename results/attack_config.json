@@ -1,0 +1,7 @@
+{
+  "source": "CIFAR-10_Neural_Network_Classification(1).ipynb",
+  "cell_indices": "zero-based",
+  "basic_comparison": "Cell 182 for clean, FGSM and PGD10 models; cell 187 for PGD15 and extended PGD. PGD10 value in cell 182 is 40.58%, and separate cell 187 run is 40.63%. Basic accuracy/loss are batch averages in notebook, not exact sample-weighted averages.",
+  "advanced": "Cell 201: L-infinity, eps 8/255, APGD/APGDT/FAB 10 steps, 1 restart; Square 1000 queries, 1 restart; AutoAttack torchattacks standard, seed 42. Notebook cautions reduced-budget results are empirical upper bounds, not certified or full-strength benchmarks.",
+  "epsilon": "Cell 192: PGD10 attack with alpha=epsilon/4."
+}

@@ -59,3 +59,7 @@ The backend owns model loading, input preprocessing, inference, normalization, c
 - Live verification requires the teammate’s CIFAR-10 sample provider, callable experiment module, and trained checkpoints. Confirm the supported parameters and benchmark values against the teammate’s code and notebook before submission.
 
 [Original frontend implementation plan](plan.md) · [Neo Brutalism theme by Serafim](https://21st.dev/@serafimcloud/themes/neo-brutalism)
+
+## Integrated live backend
+
+The repository now includes `backend.experiment`, implementing the two required callables using the notebook's final CNN and pixel-space FGSM/PGD. The adapter supports an optional `true_label` keyword when a backend advertises `ACCEPTS_TRUE_LABEL=True`; the original contract and mock backend remain compatible. See [integration handoff](INTEGRATION.md) for dependencies, checkpoint filenames, dataset settings, live-mode commands and testing. Actual trained checkpoints are not bundled. The historical benchmark table has been checked against notebook outputs; live verification remains dependent on real checkpoints and dataset access.

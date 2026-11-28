@@ -32,7 +32,9 @@ def list_samples(backend):
     return samples
 
 
-def run_experiment(backend, image, model_id, attack, epsilon, alpha, iterations):
+def run_experiment(backend, image, model_id, attack, epsilon, alpha, iterations, *, true_label=None):
+    # Opt-in extension; the original six-argument backend contract still works.
+    extra = {"true_label": true_label} if getattr(backend, "ACCEPTS_TRUE_LABEL", False) is True else {}
     result = backend.run_experiment(
         image=image,
         model_id=model_id,
@@ -40,6 +42,7 @@ def run_experiment(backend, image, model_id, attack, epsilon, alpha, iterations)
         epsilon=epsilon / 255,
         alpha=alpha / 255 if alpha is not None else None,
         iterations=iterations,
+        **extra,
     )
     for key in ("original_image", "adversarial_image", "perturbation_image"):
         preview = result[key]
