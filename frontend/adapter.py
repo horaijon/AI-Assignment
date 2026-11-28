@@ -1,9 +1,35 @@
 """Frontend boundary for a teammate-provided experiment callable."""
 
+from importlib import import_module
+
 from PIL import Image
 
 CLASSES = ("airplane", "automobile", "bird", "cat", "deer",
            "dog", "frog", "horse", "ship", "truck")
+
+
+def load_backend(name):
+    backend = import_module(name)
+    for member in ("list_samples", "run_experiment"):
+        if not callable(getattr(backend, member, None)):
+            raise TypeError(f"{name} must provide {member}().")
+    return backend
+
+
+def list_samples(backend):
+    samples = {}
+    for sample in backend.list_samples():
+        key = sample["id"]
+        preview = sample["preview"]
+        if not isinstance(key, str) or not key or key in samples:
+            raise ValueError("Sample IDs must be unique, nonempty strings.")
+        if not isinstance(preview, Image.Image) or preview.mode != "RGB":
+            raise ValueError(f"Sample {key} must provide an RGB Pillow image.")
+        if sample["true_label"] not in CLASSES:
+            raise ValueError(f"Sample {key} must have a CIFAR-10 ground-truth class.")
+        preview.load()
+        samples[key] = sample
+    return samples
 
 
 def run_experiment(backend, image, model_id, attack, epsilon, alpha, iterations):

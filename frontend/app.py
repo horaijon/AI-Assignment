@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -33,6 +34,9 @@ def read_upload(upload):
 def show_preview(image, label):
     if image.width <= 64 and image.height <= 64:
         image = image.resize((image.width * 7, image.height * 7), Image.Resampling.NEAREST)
+    else:
+        image = image.copy()
+        image.thumbnail((448, 448))
     st.image(image, width=224, caption=label, alt=label, output_format="PNG")
 
 
@@ -42,7 +46,7 @@ def show_results(result, settings, source_name, true_label, demo):
     summary = f"{source_name} · {MODELS[model_id]} · {attack} · Epsilon {epsilon}/255"
     if attack == "PGD":
         summary += f" · Alpha {alpha}/255 · {iterations} iterations"
-    st.caption(summary)
+    st.text(summary)
     if demo:
         st.info("Illustrative fixture predictions and confidence. The blank panels are placeholders.")
 
@@ -92,11 +96,29 @@ def request_run():
     st.session_state.run_requested = True
 
 
+@st.cache_data(show_spinner="Loading available samples…")
+def sample_options(backend_name):
+    backend = adapter.load_backend(backend_name) if backend_name else mock_adapter
+    return adapter.list_samples(backend)
+
+
 st.set_page_config(page_title="CIFAR-10 Adversarial Robustness", layout="wide")
 st.html(Path(__file__).with_name("theme.css"))
 st.title("CIFAR-10 Adversarial Robustness")
 st.write("Explore how FGSM and PGD attacks affect CNN image classification.")
-st.badge("Demo mode — mock output", color="yellow")
+backend_name = os.environ.get("CIFAR10_BACKEND", "").strip()
+demo = not backend_name
+if demo:
+    st.badge("Demo mode — mock output", color="yellow")
+    backend = mock_adapter
+else:
+    try:
+        backend = adapter.load_backend(backend_name)
+    except Exception as error:
+        st.error("The live model could not be loaded. Check the backend module and its dependencies.")
+        st.text(f"{type(error).__name__}: {error}")
+        st.stop()
+    st.badge("Live model", color="blue")
 
 requested = st.session_state.pop("run_requested", False)
 image = true_label = source_name = None
@@ -105,27 +127,39 @@ with st.sidebar:
     st.subheader("Select image")
     source = st.radio("Image source", ["CIFAR-10 sample", "Upload image"])
     if source == "CIFAR-10 sample":
-        samples = {sample["id"]: sample for sample in mock_adapter.list_samples()}
-        sample_id = st.selectbox(
-            "Labeled demo sample", list(samples),
-            format_func=lambda key: samples[key]["true_label"].capitalize(),
-        )
-        image = samples[sample_id]["preview"]
-        true_label = samples[sample_id]["true_label"]
-        source_name = f"{true_label.capitalize()} demo sample"
-        st.caption(f"Ground-truth class: {true_label} (fixture label)")
+        try:
+            samples = sample_options(backend_name)
+        except Exception as error:
+            st.error("Could not load samples. Check the dataset or switch to Upload image.")
+            st.text(f"{type(error).__name__}: {error}")
+        else:
+            if samples:
+                sample_id = st.selectbox(
+                    "Labeled demo sample" if demo else "Labeled sample", samples,
+                    format_func=lambda key: samples[key]["true_label"].capitalize()
+                    + ("" if demo else f" · {key}"),
+                )
+                image = samples[sample_id]["preview"]
+                true_label = samples[sample_id]["true_label"]
+                source_name = f"{true_label.capitalize()} demo sample" if demo else f"Sample {sample_id}"
+                st.caption(f"Ground-truth class: {true_label}" + (" (fixture label)" if demo else ""))
+            else:
+                st.info("No labeled samples are available. Switch to Upload image to continue.")
     else:
         upload = st.file_uploader("Image file", type=["png", "jpg", "jpeg"])
         if upload is not None:
             try:
                 image = read_upload(upload)
                 source_name = upload.name
+                if "displayed" in st.session_state:
+                    show_preview(image, "Uploaded image preview")
             except (OSError, Image.DecompressionBombError, ValueError):
                 st.error("Could not read this image. Choose a valid PNG or JPEG.")
     st.caption("The models classify images into the ten CIFAR-10 categories.")
 
     st.subheader("Select trained model")
-    model_id = st.selectbox("Trained model", MODELS, format_func=MODELS.__getitem__)
+    model_id = st.selectbox("Trained model", MODELS, format_func=MODELS.__getitem__,
+                          label_visibility="collapsed")
 
     st.subheader("Configure adversarial attack")
     attack = st.selectbox("Attack", ["FGSM", "PGD"])
@@ -144,10 +178,12 @@ if requested:
         settings = (model_id, attack, epsilon, alpha, iterations)
         try:
             with st.spinner("Running experiment…"):
-                result = adapter.run_experiment(mock_adapter, image, *settings)
-            st.session_state.displayed = (result, settings, source_name, true_label, True)
+                result = adapter.run_experiment(backend, image.copy(), *settings)
+                if true_label is not None and result["true_label"] not in (None, true_label):
+                    raise ValueError("The returned true label differs from the sample label.")
+            st.session_state.displayed = (result, settings, source_name, true_label, demo)
         except Exception as error:
-            st.session_state.run_notice = ("error", f"The experiment could not run. {error}")
+            st.session_state.run_notice = ("error", f"{type(error).__name__}: {error}")
     st.rerun()
 
 notice = st.session_state.pop("run_notice", None)
@@ -156,7 +192,8 @@ if notice is not None:
     if level == "warning":
         st.warning(message)
     else:
-        st.error(message)
+        st.error("The experiment could not run. Check the selected settings and backend.")
+        st.text(message)
 
 if "displayed" in st.session_state:
     show_results(*st.session_state.displayed)
@@ -165,7 +202,8 @@ else:
     st.write("Select an image, choose a model and attack, then run the experiment.")
     st.caption("A larger epsilon allows greater changes to the input pixels.")
     if image is not None:
-        show_preview(image, "Synthetic demo sample" if true_label else "Uploaded image preview")
+        label = "Synthetic demo sample" if demo else "CIFAR-10 sample preview"
+        show_preview(image, label if true_label else "Uploaded image preview")
 
 st.divider()
 st.header("Existing model comparison")
