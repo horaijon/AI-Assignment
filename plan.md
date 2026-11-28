@@ -184,7 +184,7 @@ If the live backend fails, display the actual error with a friendly explanation.
 
 Keep the UI simple and suitable for a college presentation.
 
-- Bright or neutral background, consistent spacing and readable text.
+- Light-only neo-brutalist theme with a white background, square controls, and readable text.
 - Streamlit's native components; minimal custom CSS, if any.
 - Green highlighting for correct classification and red for incorrect classification, with accompanying text labels.
 - Make the three images the main visual focus.
@@ -196,12 +196,12 @@ Keep the UI simple and suitable for a college presentation.
 Adapt to the existing repository structure instead of reorganizing unrelated files.
 
 ```text
+README.md               # How to run and connect the dashboard
 frontend/
   app.py                # Streamlit dashboard
   adapter.py            # Frontend-facing interface to teammate's module
   mock_adapter.py       # Mock fixtures for independent UI testing
   requirements.txt     # Frontend-specific dependencies, if needed
-  README.md             # How to run and connect the dashboard
 ```
 
 If there is already an application directory or shared dependency file, reuse it. Keep all frontend logic small and easy for us to explain during the viva.
@@ -216,32 +216,34 @@ python -m streamlit run frontend/app.py
 
 ### Phase 1 — Basic interface
 
-- [ ] Inspect repository and confirm where frontend files should live.
-- [ ] Create the one-page Streamlit layout.
-- [ ] Add sample picker/upload, model dropdown, attack dropdown and conditional parameters.
-- [ ] Add the Run experiment button and image preview.
+- [x] Inspect repository and confirm where frontend files should live.
+- [x] Create the one-page Streamlit layout.
+- [x] Add sample picker/upload, model dropdown, attack dropdown and conditional parameters.
+- [x] Add the Run experiment button and image preview.
 
 ### Phase 2 — Results display
 
-- [ ] Wire the UI to a mock adapter with the agreed response shape.
-- [ ] Display the three images and prediction/confidence cards.
-- [ ] Handle known versus unknown true labels correctly.
-- [ ] Keep results in session state until the next successful run.
-- [ ] Show loading, missing-image and invalid-input states.
-- [ ] Add the historical benchmark comparison table.
+- [x] Wire the UI to a mock adapter with the documented response shape.
+- [x] Display the three image panels and prediction/confidence cards. Demo mode labels the adversarial and perturbation panels as placeholders.
+- [x] Handle known versus unknown true labels in the results panel.
+- [x] Keep results in session state until the next successful run.
+- [x] Show loading, missing-image and invalid-input states.
+- [x] Add the historical benchmark comparison table.
 
 ### Phase 3 — Integration and testing
 
+- [x] Implement the frontend adapter and document the backend contract in the [README](README.md#connect-the-teammates-backend).
+- [x] Verify upload handling, conditional attack controls, and epsilon and alpha conversion.
+- [x] Verify all four model selections, result rendering, and error handling with a test adapter.
+- [x] Write setup instructions and add [demo-mode screenshots](README.md#dashboard-screenshots).
 - [ ] Connect the teammate's real adapter without modifying the AI algorithms.
 - [ ] Run an actual FGSM experiment on a CIFAR-10 sample.
 - [ ] Run an actual PGD experiment on a CIFAR-10 sample.
-- [ ] Switch between all available trained models.
-- [ ] Verify upload handling, conditional attack controls and epsilon conversion.
-- [ ] Check that results match the backend output and errors are displayed properly.
-- [ ] Write short setup/run instructions.
-- [ ] Capture screenshots of the real working UI for the assignment report.
+- [ ] Verify each available trained checkpoint loads and confirm that the displayed results match the live backend output.
+- [ ] Confirm the historical benchmark values against the teammate's notebook.
+- [ ] Capture live-mode screenshots for the assignment report.
 
-Mark only genuinely completed tasks as done. If model files or backend functions are missing, report the exact integration blocker; do not claim end-to-end success.
+The frontend is ready for handoff. Live verification requires the teammate's importable experiment module, labeled CIFAR-10 samples, and trained checkpoints. Set `CIFAR10_BACKEND` to the module name using the README instructions. The notebook is needed to confirm the historical benchmark table.
 
 ## 10. Final faculty demonstration
 
